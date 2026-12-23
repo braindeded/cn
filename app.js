@@ -1,85 +1,76 @@
 document.addEventListener('DOMContentLoaded', () => {
-      // =========================================================
-      // 1. БЕЗОПАСНОЕ ХРАНИЛИЩЕ (localStorage + fallback в память)
-      // =========================================================
-      const STORAGE_KEY = 'cn_exam_guide_state_v2';
-      const memoryStorage = {};
+      // ============================================================
+      // 0. КОНФИГУРАЦИЯ PDF-ЛЕКЦИЙ (папка lectures/)
+      // ============================================================
+      const LECTURES_DIR = 'lectures';
 
-      function safeGetStorage(key) {
-        try {
-          return window.localStorage.getItem(key);
-        } catch (e) {
-          return Object.prototype.hasOwnProperty.call(memoryStorage, key) ? memoryStorage[key] : null;
-        }
-      }
+      const LECTURE_FILES = {
+        l1: 'Лекция 1. Введение в КС. Классификация и модели КС.pdf',
+        l2: 'Лекция 2. Физический уровень и стандарты в КС.pdf',
+        l3: 'Лекция 3-5. Канальный уровень.pdf',
+        l6: 'Лекция 6-7. Сетевой уровень.pdf',
+        l8: 'Лекция 8-11. Маршрутизация. Протоколы динамической маршрутизации.pdf',
+        l12: 'Лекция 12. Транспортный уровень.pdf',
+        l13: 'Лекция 13-14. Прикладной уровень.pdf'
+      };
 
-      function safeSetStorage(key, value) {
-        try {
-          window.localStorage.setItem(key, value);
-        } catch (e) {
-          memoryStorage[key] = value;
-        }
-      }
+      const LECTURE_LABELS = {
+        l1: 'Лекция 1',
+        l2: 'Лекция 2',
+        l3: 'Лекция 3–5',
+        l6: 'Лекция 6–7',
+        l8: 'Лекция 8–11',
+        l12: 'Лекция 12',
+        l13: 'Лекция 13–14'
+      };
 
-      function safeRemoveStorage(key) {
-        try {
-          window.localStorage.removeItem(key);
-        } catch (e) {
-          delete memoryStorage[key];
-        }
-      }
-
-      // =========================================================
-      // 2. РАЗДЕЛЫ (явно объявлены до использования)
-      // =========================================================
+      // ============================================================
+      // 1. РАЗДЕЛЫ (SECTIONS) И ВСЕ 51 ВОПРОС (QUESTIONS)
+      // ============================================================
       const SECTIONS = [
-        { id: 1, title: 'Раздел 1. Введение и модели КС (1–4)' },
-        { id: 2, title: 'Раздел 2. Физический уровень (5–10)' },
-        { id: 3, title: 'Раздел 3. Канальный уровень (11–19)' },
-        { id: 4, title: 'Раздел 4. Сетевой уровень (20–25)' },
-        { id: 5, title: 'Раздел 5. Маршрутизация (26–35)' },
-        { id: 6, title: 'Раздел 6. Транспортный уровень (36–41)' },
-        { id: 7, title: 'Раздел 7. Прикладной уровень (42–51)' }
+        { id: '1', title: '1. Введение, модели OSI и TCP/IP', lecture: 'Лекция 1', range: '1–4' },
+        { id: '2', title: '2. Физический уровень и стандарты', lecture: 'Лекция 2', range: '5–10' },
+        { id: '3', title: '3. Канальный уровень', lecture: 'Лекции 3–5', range: '11–19' },
+        { id: '4', title: '4. Сетевой уровень и IP', lecture: 'Лекции 6–7', range: '20–25' },
+        { id: '5', title: '5. Маршрутизация, RIP, OSPF, BGP', lecture: 'Лекции 8–11', range: '26–35' },
+        { id: '6', title: '6. Транспортный уровень', lecture: 'Лекция 12', range: '36–41' },
+        { id: '7', title: '7. Прикладной уровень', lecture: 'Лекции 13–14', range: '42–51' }
       ];
-
-      // =========================================================
-      // 3. ВСЕ 51 ВОПРОС ПО ЛЕКЦИЯМ
-      // =========================================================
-            // Вопросы загружаются из отдельного файла answers.js
-
 
       const QUESTIONS = window.QUESTIONS;
 
-      // =========================================================
-      // 4. СОСТОЯНИЕ И ЗАГРУЗКА ИЗ LOCALSTORAGE
-      // =========================================================
+      // ============================================================
+      // 2. СОСТОЯНИЕ И LOCALSTORAGE (ключ cn_exam_guide_state_v2)
+      // ============================================================
+      const STORAGE_KEY = 'cn_exam_guide_state_v2';
+
       function getDefaultState() {
         return {
           learned: [],
           favorites: [],
           notes: {},
-          expanded: [1],
+          openIds: [1],
           theme: 'light',
-          filter: 'all',
           section: 'all',
+          filter: 'all',
           search: ''
         };
       }
 
       function loadState() {
         const def = getDefaultState();
-        const raw = safeGetStorage(STORAGE_KEY);
-        if (!raw) return def;
         try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return def;
           const parsed = JSON.parse(raw);
           return {
             learned: Array.isArray(parsed.learned) ? parsed.learned : [],
             favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
             notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
-            expanded: Array.isArray(parsed.expanded) ? parsed.expanded : [1],
+            openIds: Array.isArray(parsed.openIds) ? parsed.openIds : [1],
             theme: parsed.theme === 'dark' ? 'dark' : 'light',
-            filter: typeof parsed.filter === 'string' ? parsed.filter : 'all',
             section: typeof parsed.section === 'string' ? parsed.section : 'all',
+            filter: typeof parsed.filter === 'string' ? parsed.filter : 'all',
             search: typeof parsed.search === 'string' ? parsed.search : ''
           };
         } catch (e) {
@@ -88,62 +79,63 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       let state = loadState();
-      let saveIndicatorTimer = null;
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Игнорируем ограничения localStorage
+        }
+      }
+
+      // ============================================================
+      // 3. DOM-ЭЛЕМЕНТЫ
+      // ============================================================
+      const el = {
+        themeBtn: document.getElementById('theme-toggle-btn'),
+        menuOpenBtn: document.getElementById('menu-open-btn'),
+        menuCloseBtn: document.getElementById('menu-close-btn'),
+        sidebar: document.getElementById('sidebar'),
+        sidebarOverlay: document.getElementById('sidebar-overlay'),
+        progressLabel: document.getElementById('progress-label'),
+        progressFill: document.getElementById('progress-fill'),
+        sectionNav: document.getElementById('section-nav'),
+        searchInput: document.getElementById('search-input'),
+        searchClearBtn: document.getElementById('search-clear-btn'),
+        sectionSelect: document.getElementById('section-select'),
+        filterPills: document.getElementById('filter-pills'),
+        expandAllBtn: document.getElementById('expand-all-btn'),
+        collapseAllBtn: document.getElementById('collapse-all-btn'),
+        visibleCount: document.getElementById('visible-count'),
+        learnedInline: document.getElementById('learned-inline'),
+        favInline: document.getElementById('fav-inline'),
+        notesInline: document.getElementById('notes-inline'),
+        cardsList: document.getElementById('cards-list'),
+        emptyState: document.getElementById('empty-state'),
+        clearFiltersBtn: document.getElementById('clear-filters-btn'),
+        resetOpenBtn: document.getElementById('reset-open-btn'),
+        resetModal: document.getElementById('reset-modal'),
+        resetCancelBtn: document.getElementById('reset-cancel-btn'),
+        resetConfirmBtn: document.getElementById('reset-confirm-btn'),
+        toast: document.getElementById('toast')
+      };
+
+      // Компактные действия находятся в верхней панели, как на основной
+      // рабочей разметке конспекта.
+      const bulkActions = el.expandAllBtn?.closest('.bulk-actions');
+      const topbarRight = document.querySelector('.topbar-right');
+      if (bulkActions && topbarRight) topbarRight.prepend(bulkActions);
+
+      // ============================================================
+      // 4. ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+      // ============================================================
       let toastTimer = null;
-
-      // Элементы DOM
-      const sidebarEl = document.getElementById('sidebar');
-      const sidebarBackdropEl = document.getElementById('sidebar-backdrop');
-      const sidebarNavEl = document.getElementById('sidebar-nav');
-      const burgerBtn = document.getElementById('burger-btn');
-      const sidebarCloseBtn = document.getElementById('sidebar-close-btn');
-      const progressLabelEl = document.getElementById('progress-label');
-      const progressFillEl = document.getElementById('progress-fill');
-      const saveIndicatorEl = document.getElementById('save-indicator');
-      const expandAllBtn = document.getElementById('expand-all-btn');
-      const collapseAllBtn = document.getElementById('collapse-all-btn');
-      const themeToggleBtn = document.getElementById('theme-toggle-btn');
-      const resetAllBtn = document.getElementById('reset-all-btn');
-      const searchInput = document.getElementById('search-input');
-      const searchClearBtn = document.getElementById('search-clear-btn');
-      const sectionSelect = document.getElementById('section-select');
-      const filterPillsEl = document.getElementById('filter-pills');
-      const visibleCountTextEl = document.getElementById('visible-count-text');
-      const questionsContainerEl = document.getElementById('questions-container');
-      const emptyStateEl = document.getElementById('empty-state');
-      const clearFiltersBtn = document.getElementById('clear-filters-btn');
-      const resetModalEl = document.getElementById('reset-modal');
-      const cancelResetBtn = document.getElementById('cancel-reset-btn');
-      const confirmResetBtn = document.getElementById('confirm-reset-btn');
-      const toastEl = document.getElementById('toast');
-
-      function persistState(showIndicator = true) {
-        safeSetStorage(STORAGE_KEY, JSON.stringify(state));
-        if (showIndicator && saveIndicatorEl) {
-          saveIndicatorEl.classList.add('visible');
-          clearTimeout(saveIndicatorTimer);
-          saveIndicatorTimer = setTimeout(() => {
-            saveIndicatorEl.classList.remove('visible');
-          }, 1500);
-        }
-      }
-
       function showToast(msg) {
-        if (!toastEl) return;
-        toastEl.textContent = msg;
-        toastEl.classList.add('show');
+        if (!el.toast) return;
+        el.toast.textContent = msg;
+        el.toast.classList.add('show');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => {
-          toastEl.classList.remove('show');
-        }, 2600);
-      }
-
-      function applyTheme() {
-        const isDark = state.theme === 'dark';
-        document.documentElement.classList.toggle('dark', isDark);
-        if (themeToggleBtn) {
-          themeToggleBtn.textContent = isDark ? '☀️ Светлая' : '🌙 Тёмная';
-        }
+        toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2600);
       }
 
       function escapeHtml(str) {
@@ -153,138 +145,162 @@ document.addEventListener('DOMContentLoaded', () => {
           .replace(/>/g, '&gt;');
       }
 
-      // =========================================================
-      // 5. ЗАПОЛНЕНИЕ СЕЛЕКТОРА РАЗДЕЛОВ И РЕНДЕР
-      // =========================================================
-      if (sectionSelect) {
-        SECTIONS.forEach(sec => {
-          const opt = document.createElement('option');
-          opt.value = String(sec.id);
-          opt.textContent = sec.title;
-          sectionSelect.appendChild(opt);
-        });
-        sectionSelect.value = state.section;
+      function buildPdfLinksHtml(refs) {
+        if (!Array.isArray(refs) || refs.length === 0) return '';
+        const links = refs.map(ref => {
+          const fileName = LECTURE_FILES[ref.lec];
+          if (!fileName) return '';
+          const url = `${LECTURES_DIR}/${encodeURIComponent(fileName)}#page=${ref.page}`;
+          const lecLabel = LECTURE_LABELS[ref.lec] || ref.lec;
+          const text = `📄 ${lecLabel}, ${ref.note || ('стр. ' + ref.page)}`;
+          const tooltip = `Открыть «${fileName}» (стр. ${ref.page})`;
+          return `<a class="pdf-link" href="${url}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(tooltip)}" onclick="event.stopPropagation()">${escapeHtml(text)}</a>`;
+        }).join('');
+        return links ? `<div class="pdf-refs">${links}</div>` : '';
       }
 
-      if (searchInput) {
-        searchInput.value = state.search;
-      }
-      if (searchClearBtn) {
-        searchClearBtn.classList.toggle('visible', state.search.length > 0);
+      function applyTheme() {
+        const isDark = state.theme === 'dark';
+        document.documentElement.classList.toggle('dark', isDark);
+        if (el.themeBtn) el.themeBtn.textContent = isDark ? '☀️' : '🌙';
       }
 
-      function updateProgress() {
+      function closeSidebar() {
+        el.sidebar?.classList.remove('open');
+        el.sidebarOverlay?.classList.remove('open');
+      }
+
+      function initSectionSelect() {
+        if (!el.sectionSelect) return;
+        el.sectionSelect.innerHTML = '<option value="all">Все разделы (1–51)</option>' +
+          SECTIONS.map(s => `<option value="${s.id}">${s.title} (${s.range})</option>`).join('');
+        el.sectionSelect.value = state.section;
+      }
+
+      // ============================================================
+      // 5. РЕНДЕРИНГ
+      // ============================================================
+      function updateStats() {
         const total = QUESTIONS.length;
-        const done = state.learned.length;
-        const pct = Math.round((done / total) * 100);
-        if (progressLabelEl) progressLabelEl.textContent = `Выучено: ${done} из ${total} (${pct}%)`;
-        if (progressFillEl) progressFillEl.style.width = `${pct}%`;
+        const learnedCount = state.learned.length;
+        const pct = Math.round((learnedCount / total) * 100);
+        const notesCount = Object.values(state.notes).filter(v => v && v.trim()).length;
+
+        if (el.progressLabel) el.progressLabel.textContent = `${learnedCount} / ${total} (${pct}%)`;
+        if (el.progressFill) el.progressFill.style.width = `${pct}%`;
+        if (el.learnedInline) el.learnedInline.textContent = learnedCount;
+        if (el.favInline) el.favInline.textContent = state.favorites.length;
+        if (el.notesInline) el.notesInline.textContent = notesCount;
       }
 
-      function updateFilterPills() {
-        if (!filterPillsEl) return;
-        filterPillsEl.querySelectorAll('.pill').forEach(btn => {
+      function renderSidebar() {
+        if (!el.sectionNav) return;
+        let html = `
+          <button class="nav-all ${state.section === 'all' ? 'active' : ''}" data-section="all">
+            <span>Все вопросы</span>
+            <span>${QUESTIONS.length}</span>
+          </button>
+        `;
+        html += SECTIONS.map(sec => {
+          const secQs = QUESTIONS.filter(q => q.section === sec.id);
+          const secLearned = secQs.filter(q => state.learned.includes(q.id)).length;
+          const questionsHtml = secQs.map(q => `
+            <button class="question-nav-item ${state.section === sec.id ? 'section-visible' : ''}" data-question="${q.id}" title="${escapeHtml(q.title)}">
+              <span class="question-nav-num">${String(q.id).padStart(2, '0')}</span>
+              <span class="question-nav-title">${escapeHtml(q.title)}</span>
+            </button>
+          `).join('');
+          return `
+            <div class="nav-section">
+              <button class="nav-section-title ${state.section === sec.id ? 'active' : ''}" data-section="${sec.id}">
+                <span>${escapeHtml(sec.title)} (${sec.range})</span>
+                <span class="sec-count">${secLearned}/${secQs.length}</span>
+              </button>
+              <div class="question-nav-list">${questionsHtml}</div>
+            </div>
+          `;
+        }).join('');
+        el.sectionNav.innerHTML = html;
+      }
+
+      function updateFilterUI() {
+        if (el.sectionSelect) el.sectionSelect.value = state.section;
+        if (el.searchInput && el.searchInput.value !== state.search) {
+          el.searchInput.value = state.search;
+        }
+        el.searchClearBtn?.classList.toggle('visible', state.search.length > 0);
+        el.filterPills?.querySelectorAll('.pill').forEach(btn => {
           btn.classList.toggle('active', btn.dataset.filter === state.filter);
         });
       }
 
-      function renderSidebar() {
-        if (!sidebarNavEl) return;
-        const learnedSet = new Set(state.learned);
-        const favSet = new Set(state.favorites);
-
-        sidebarNavEl.innerHTML = SECTIONS.map(sec => {
-          const items = QUESTIONS.filter(q => q.section === sec.id);
-          return `
-            <div class="nav-section">
-              <div class="nav-section-title">${sec.title}</div>
-              ${items.map(q => {
-                const isDone = learnedSet.has(q.id);
-                const isFav = favSet.has(q.id);
-                return `
-                  <button class="nav-item ${isDone ? 'learned' : ''}" data-jump="${q.id}" type="button">
-                    <span class="nav-item-num">${String(q.id).padStart(2, '0')}</span>
-                    <span class="nav-item-text">${q.title}</span>
-                    ${isFav ? '<span class="nav-badge-star">★</span>' : ''}
-                    ${isDone ? '<span class="nav-badge-done">✓</span>' : ''}
-                  </button>
-                `;
-              }).join('')}
-            </div>
-          `;
-        }).join('');
-      }
-
       function getFilteredQuestions() {
-        const learnedSet = new Set(state.learned);
-        const favSet = new Set(state.favorites);
-        const qText = state.search.trim().toLowerCase();
-
+        const q = state.search.trim().toLowerCase();
         return QUESTIONS.filter(item => {
-          if (state.section !== 'all' && String(item.section) !== state.section) return false;
-          if (state.filter === 'learned' && !learnedSet.has(item.id)) return false;
-          if (state.filter === 'unlearned' && learnedSet.has(item.id)) return false;
-          if (state.filter === 'favorites' && !favSet.has(item.id)) return false;
-          if (state.filter === 'notes' && !(state.notes[item.id] && state.notes[item.id].trim())) return false;
+          if (state.section !== 'all' && item.section !== state.section) return false;
+          const isLearned = state.learned.includes(item.id);
+          const isFav = state.favorites.includes(item.id);
+          const noteText = (state.notes[item.id] || '').trim();
 
-          if (!qText) return true;
-          const note = state.notes[item.id] || '';
-          const haystack = (item.id + ' ' + item.title + ' ' + note + ' ' + item.html.replace(/<[^>]+>/g, ' ')).toLowerCase();
-          return haystack.includes(qText);
+          if (state.filter === 'learned' && !isLearned) return false;
+          if (state.filter === 'unlearned' && isLearned) return false;
+          if (state.filter === 'favorites' && !isFav) return false;
+          if (state.filter === 'notes' && !noteText) return false;
+
+          if (!q) return true;
+          const haystack = `${item.id} ${item.title} ${item.lecture} ${noteText} ${item.html.replace(/<[^>]+>/g, ' ')}`.toLowerCase();
+          return haystack.includes(q);
         });
       }
 
-      function renderQuestions() {
-        if (!questionsContainerEl) return;
-        const filtered = getFilteredQuestions();
-        const learnedSet = new Set(state.learned);
-        const favSet = new Set(state.favorites);
-        const expandedSet = new Set(state.expanded);
+      function renderCards() {
+        if (!el.cardsList) return;
+        const list = getFilteredQuestions();
+        if (el.visibleCount) el.visibleCount.textContent = list.length;
 
-        if (visibleCountTextEl) {
-          visibleCountTextEl.textContent = `Показано вопросов: ${filtered.length} из ${QUESTIONS.length}`;
-        }
-
-        if (filtered.length === 0) {
-          questionsContainerEl.innerHTML = '';
-          if (emptyStateEl) emptyStateEl.classList.add('visible');
+        if (list.length === 0) {
+          el.cardsList.innerHTML = '';
+          el.emptyState?.classList.add('visible');
           return;
         }
-        if (emptyStateEl) emptyStateEl.classList.remove('visible');
+        el.emptyState?.classList.remove('visible');
 
-        questionsContainerEl.innerHTML = filtered.map(item => {
-          const isLearned = learnedSet.has(item.id);
-          const isFav = favSet.has(item.id);
-          const isOpen = expandedSet.has(item.id);
-          const noteVal = state.notes[item.id] || '';
+        el.cardsList.innerHTML = list.map(item => {
+          const isLearned = state.learned.includes(item.id);
+          const isFav = state.favorites.includes(item.id);
+          const isOpen = state.openIds.includes(item.id);
+          const noteText = state.notes[item.id] || '';
+          const hasNote = noteText.trim().length > 0;
 
           return `
-            <article id="q-card-${item.id}" class="q-card ${isLearned ? 'is-learned' : ''} ${isOpen ? 'is-open' : ''}">
-              <div class="q-header" data-toggle="${item.id}">
-                <div class="q-header-left">
+            <article class="q-card ${isLearned ? 'learned' : ''} ${isOpen ? 'open' : ''}" data-id="${item.id}">
+              <div class="q-header" data-action="toggle" data-id="${item.id}">
+                <div class="q-head-left">
                   <div class="q-num">${item.id}</div>
-                  <div class="q-title-wrap">
+                  <div>
                     <div class="q-badges">
                       <span class="badge">${item.lecture}</span>
-                      ${isLearned ? '<span class="badge badge-success">Выучено</span>' : ''}
-                      ${noteVal.trim() ? '<span class="badge badge-note">📝 Заметка</span>' : ''}
+                      ${isLearned ? '<span class="badge badge-ok">✓ Выучено</span>' : ''}
+                      ${hasNote ? '<span class="badge badge-note">📝 Заметка</span>' : ''}
                     </div>
                     <h3 class="q-title">${item.title}</h3>
+                    ${buildPdfLinksHtml(item.refs)}
                   </div>
                 </div>
                 <div class="q-actions">
-                  <button class="icon-btn ${isFav ? 'fav-active' : ''}" data-fav="${item.id}" type="button" title="В избранное">${isFav ? '★' : '☆'}</button>
-                  <button class="learn-btn ${isLearned ? 'active' : ''}" data-learn="${item.id}" type="button">${isLearned ? '✓ Выучено' : 'Выучено'}</button>
+                  <button class="fav-btn ${isFav ? 'active' : ''}" data-action="fav" data-id="${item.id}" title="${isFav ? 'Убрать из избранного' : 'В избранное'}">${isFav ? '★' : '☆'}</button>
+                  <button class="learn-btn ${isLearned ? 'active' : ''}" data-action="learn" data-id="${item.id}">${isLearned ? '✓ Выучено' : 'Выучить'}</button>
                   <span class="chevron">▼</span>
                 </div>
               </div>
               <div class="q-body">
                 ${item.html}
                 <div class="note-area">
-                  <div class="note-label">
+                  <div class="note-header">
                     <span>📝 Личная заметка к вопросу #${item.id}</span>
+                    <span class="note-saved" id="note-saved-${item.id}">✓ Сохранено</span>
                   </div>
-                  <textarea class="note-textarea" data-note="${item.id}" placeholder="Напишите свою шпаргалку или ассоциацию...">${escapeHtml(noteVal)}</textarea>
+                  <textarea class="note-input" data-note-id="${item.id}" placeholder="Запишите свою шпаргалку или ассоциацию...">${escapeHtml(noteText)}</textarea>
                 </div>
               </div>
             </article>
@@ -292,214 +308,195 @@ document.addEventListener('DOMContentLoaded', () => {
         }).join('');
       }
 
-      // =========================================================
+      function renderAll() {
+        applyTheme();
+        updateStats();
+        renderSidebar();
+        updateFilterUI();
+        renderCards();
+      }
+
+      // ============================================================
       // 6. ОБРАБОТЧИКИ СОБЫТИЙ
-      // =========================================================
-      function openSidebar() {
-        if (sidebarEl) sidebarEl.classList.add('open');
-        if (sidebarBackdropEl) sidebarBackdropEl.classList.add('open');
-      }
-      function closeSidebar() {
-        if (sidebarEl) sidebarEl.classList.remove('open');
-        if (sidebarBackdropEl) sidebarBackdropEl.classList.remove('open');
-      }
+      // ============================================================
+      el.themeBtn?.addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        saveState();
+        applyTheme();
+      });
 
-      if (burgerBtn) burgerBtn.addEventListener('click', openSidebar);
-      if (sidebarCloseBtn) sidebarCloseBtn.addEventListener('click', closeSidebar);
-      if (sidebarBackdropEl) sidebarBackdropEl.addEventListener('click', closeSidebar);
+      el.menuOpenBtn?.addEventListener('click', () => {
+        el.sidebar?.classList.add('open');
+        el.sidebarOverlay?.classList.add('open');
+      });
+      el.menuCloseBtn?.addEventListener('click', closeSidebar);
+      el.sidebarOverlay?.addEventListener('click', closeSidebar);
 
-      if (sidebarNavEl) {
-        sidebarNavEl.addEventListener('click', (e) => {
-          const btn = e.target.closest('[data-jump]');
-          if (!btn) return;
-          const id = Number(btn.dataset.jump);
-          if (state.filter !== 'all' || state.section !== 'all' || state.search) {
-            state.filter = 'all';
-            state.section = 'all';
-            state.search = '';
-            if (sectionSelect) sectionSelect.value = 'all';
-            if (searchInput) searchInput.value = '';
-            if (searchClearBtn) searchClearBtn.classList.remove('visible');
-            updateFilterPills();
-          }
-          if (!state.expanded.includes(id)) state.expanded.push(id);
-          persistState(false);
-          renderQuestions();
-          closeSidebar();
-          const card = document.getElementById(`q-card-${id}`);
-          if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-      }
-
-      if (questionsContainerEl) {
-        questionsContainerEl.addEventListener('click', (e) => {
-          const favBtn = e.target.closest('[data-fav]');
-          if (favBtn) {
-            e.stopPropagation();
-            const id = Number(favBtn.dataset.fav);
-            const idx = state.favorites.indexOf(id);
-            if (idx >= 0) state.favorites.splice(idx, 1);
-            else state.favorites.push(id);
-            persistState(true);
-            renderSidebar();
-            renderQuestions();
-            return;
-          }
-
-          const learnBtn = e.target.closest('[data-learn]');
-          if (learnBtn) {
-            e.stopPropagation();
-            const id = Number(learnBtn.dataset.learn);
-            const idx = state.learned.indexOf(id);
-            if (idx >= 0) state.learned.splice(idx, 1);
-            else state.learned.push(id);
-            persistState(true);
-            updateProgress();
-            renderSidebar();
-            renderQuestions();
-            return;
-          }
-
-          const header = e.target.closest('[data-toggle]');
-          if (header) {
-            const id = Number(header.dataset.toggle);
-            const idx = state.expanded.indexOf(id);
-            if (idx >= 0) state.expanded.splice(idx, 1);
-            else state.expanded.push(id);
-            persistState(false);
-            const card = document.getElementById(`q-card-${id}`);
-            if (card) card.classList.toggle('is-open');
-          }
-        });
-
-        let noteDebounce = null;
-        questionsContainerEl.addEventListener('input', (e) => {
-          const ta = e.target.closest('[data-note]');
-          if (!ta) return;
-          const id = Number(ta.dataset.note);
-          const val = ta.value;
-          clearTimeout(noteDebounce);
-          noteDebounce = setTimeout(() => {
-            if (val.trim().length > 0) state.notes[id] = val;
-            else delete state.notes[id];
-            persistState(true);
-          }, 300);
-        });
-      }
-
-      if (searchInput) {
-        searchInput.addEventListener('input', (e) => {
-          state.search = e.target.value;
-          if (searchClearBtn) searchClearBtn.classList.toggle('visible', state.search.length > 0);
-          persistState(false);
-          renderQuestions();
-        });
-      }
-
-      if (searchClearBtn) {
-        searchClearBtn.addEventListener('click', () => {
+      el.sectionNav?.addEventListener('click', (e) => {
+        const questionBtn = e.target.closest('[data-question]');
+        if (questionBtn) {
+          const id = Number(questionBtn.dataset.question);
           state.search = '';
-          if (searchInput) searchInput.value = '';
-          searchClearBtn.classList.remove('visible');
-          persistState(false);
-          renderQuestions();
-        });
-      }
-
-      if (sectionSelect) {
-        sectionSelect.addEventListener('change', (e) => {
-          state.section = e.target.value;
-          persistState(true);
-          renderQuestions();
-        });
-      }
-
-      if (filterPillsEl) {
-        filterPillsEl.addEventListener('click', (e) => {
-          const pill = e.target.closest('.pill');
-          if (!pill) return;
-          state.filter = pill.dataset.filter;
-          updateFilterPills();
-          persistState(true);
-          renderQuestions();
-        });
-      }
-
-      if (clearFiltersBtn) {
-        clearFiltersBtn.addEventListener('click', () => {
-          state.filter = 'all';
           state.section = 'all';
-          state.search = '';
-          if (sectionSelect) sectionSelect.value = 'all';
-          if (searchInput) searchInput.value = '';
-          if (searchClearBtn) searchClearBtn.classList.remove('visible');
-          updateFilterPills();
-          persistState(true);
-          renderQuestions();
-        });
-      }
+          state.filter = 'all';
+          if (!state.openIds.includes(id)) state.openIds.push(id);
+          saveState();
+          updateFilterUI();
+          renderSidebar();
+          renderCards();
+          closeSidebar();
+          requestAnimationFrame(() => {
+            document.getElementById(`q-card-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+          return;
+        }
 
-      if (expandAllBtn) {
-        expandAllBtn.addEventListener('click', () => {
-          state.expanded = QUESTIONS.map(q => q.id);
-          persistState(false);
-          renderQuestions();
-        });
-      }
+        const sectionBtn = e.target.closest('[data-section]');
+        if (!sectionBtn) return;
+        state.section = sectionBtn.dataset.section || 'all';
+        saveState();
+        renderSidebar();
+        updateFilterUI();
+        renderCards();
+        closeSidebar();
+      });
 
-      if (collapseAllBtn) {
-        collapseAllBtn.addEventListener('click', () => {
-          state.expanded = [];
-          persistState(false);
-          renderQuestions();
-        });
-      }
+      el.sectionSelect?.addEventListener('change', (e) => {
+        state.section = e.target.value;
+        saveState();
+        renderSidebar();
+        renderCards();
+      });
 
-      if (themeToggleBtn) {
-        themeToggleBtn.addEventListener('click', () => {
-          state.theme = state.theme === 'dark' ? 'light' : 'dark';
-          applyTheme();
-          persistState(true);
-        });
-      }
+      el.searchInput?.addEventListener('input', (e) => {
+        state.search = e.target.value;
+        saveState();
+        updateFilterUI();
+        renderCards();
+      });
+
+      el.searchClearBtn?.addEventListener('click', () => {
+        state.search = '';
+        saveState();
+        updateFilterUI();
+        renderCards();
+        el.searchInput?.focus();
+      });
+
+      el.filterPills?.addEventListener('click', (e) => {
+        const pill = e.target.closest('.pill');
+        if (!pill) return;
+        state.filter = pill.dataset.filter || 'all';
+        saveState();
+        updateFilterUI();
+        renderCards();
+      });
+
+      el.expandAllBtn?.addEventListener('click', () => {
+        const visibleIds = getFilteredQuestions().map(q => q.id);
+        state.openIds = Array.from(new Set([...state.openIds, ...visibleIds]));
+        saveState();
+        renderCards();
+      });
+
+      el.collapseAllBtn?.addEventListener('click', () => {
+        state.openIds = [];
+        saveState();
+        renderCards();
+      });
+
+      el.clearFiltersBtn?.addEventListener('click', () => {
+        state.search = '';
+        state.section = 'all';
+        state.filter = 'all';
+        saveState();
+        renderAll();
+      });
+
+      // Делегирование кликов по карточкам
+      el.cardsList?.addEventListener('click', (e) => {
+        if (e.target.closest('.pdf-link')) return;
+        const actionEl = e.target.closest('[data-action]');
+        if (!actionEl) return;
+        const action = actionEl.dataset.action;
+        const id = Number(actionEl.dataset.id);
+        if (!id) return;
+
+        if (action === 'fav') {
+          e.stopPropagation();
+          if (state.favorites.includes(id)) {
+            state.favorites = state.favorites.filter(x => x !== id);
+          } else {
+            state.favorites.push(id);
+          }
+          saveState();
+          updateStats();
+          renderCards();
+        } else if (action === 'learn') {
+          e.stopPropagation();
+          if (state.learned.includes(id)) {
+            state.learned = state.learned.filter(x => x !== id);
+          } else {
+            state.learned.push(id);
+          }
+          saveState();
+          updateStats();
+          renderSidebar();
+          renderCards();
+        } else if (action === 'toggle') {
+          if (state.openIds.includes(id)) {
+            state.openIds = state.openIds.filter(x => x !== id);
+          } else {
+            state.openIds.push(id);
+          }
+          saveState();
+          renderCards();
+        }
+      });
+
+      // Сохранение личных заметок при вводе
+      const noteTimers = {};
+      el.cardsList?.addEventListener('input', (e) => {
+        const ta = e.target.closest('.note-input');
+        if (!ta) return;
+        const id = Number(ta.dataset.noteId);
+        if (!id) return;
+        const val = ta.value;
+        if (val.trim()) {
+          state.notes[id] = val;
+        } else {
+          delete state.notes[id];
+        }
+        saveState();
+        updateStats();
+
+        const badge = document.getElementById(`note-saved-${id}`);
+        if (badge) {
+          badge.classList.add('show');
+          clearTimeout(noteTimers[id]);
+          noteTimers[id] = setTimeout(() => badge.classList.remove('show'), 1400);
+        }
+      });
 
       // Модальное окно сброса
-      function openResetModal() {
-        if (resetModalEl) resetModalEl.classList.add('open');
-      }
-      function closeResetModal() {
-        if (resetModalEl) resetModalEl.classList.remove('open');
-      }
+      function openResetModal() { el.resetModal?.classList.add('open'); }
+      function closeResetModal() { el.resetModal?.classList.remove('open'); }
 
-      if (resetAllBtn) resetAllBtn.addEventListener('click', openResetModal);
-      if (cancelResetBtn) cancelResetBtn.addEventListener('click', closeResetModal);
-      if (resetModalEl) {
-        resetModalEl.addEventListener('click', (e) => {
-          if (e.target === resetModalEl) closeResetModal();
-        });
-      }
+      el.resetOpenBtn?.addEventListener('click', openResetModal);
+      el.resetCancelBtn?.addEventListener('click', closeResetModal);
+      el.resetModal?.addEventListener('click', (e) => {
+        if (e.target === el.resetModal) closeResetModal();
+      });
 
-      if (confirmResetBtn) {
-        confirmResetBtn.addEventListener('click', () => {
-          safeRemoveStorage(STORAGE_KEY);
-          state = getDefaultState();
-          if (searchInput) searchInput.value = '';
-          if (searchClearBtn) searchClearBtn.classList.remove('visible');
-          if (sectionSelect) sectionSelect.value = 'all';
-          applyTheme();
-          updateFilterPills();
-          updateProgress();
-          renderSidebar();
-          renderQuestions();
-          closeResetModal();
-          showToast('Все данные сброшены');
-        });
-      }
+      el.resetConfirmBtn?.addEventListener('click', () => {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+        state = getDefaultState();
+        closeResetModal();
+        renderAll();
+        showToast('🗑️ Все данные и прогресс сброшены');
+      });
 
-      // Первый рендер
-      applyTheme();
-      updateFilterPills();
-      updateProgress();
-      renderSidebar();
-      renderQuestions();
+      // Старт
+      initSectionSelect();
+      renderAll();
     });
