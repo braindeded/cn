@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Компьютерные сети — Интерактивный конспект (51 вопрос)</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Боковая панель -->
+    <aside id="sidebar" class="sidebar" aria-label="Навигация по разделам">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-icon">КС</div>
+          <div>
+            <div class="brand-title">Компьютерные сети</div>
+            <div class="brand-sub">БГУ РФиКТ • 51 вопрос</div>
+          </div>
+        </div>
+        <button id="sidebar-close-btn" class="sidebar-close" type="button" aria-label="Закрыть меню">✕</button>
+      </div>
+      <nav id="sidebar-nav" class="sidebar-nav"></nav>
+    </aside>
+
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+    <!-- Основная область -->
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-row">
+          <div class="topbar-left">
+            <button id="burger-btn" class="burger-btn" type="button" aria-label="Открыть меню">☰</button>
+            <div class="progress-wrap">
+              <div class="progress-header">
+                <span id="progress-label" class="progress-label">Выучено: 0 из 51 (0%)</span>
+                <span id="save-indicator" class="save-indicator">✓ Сохранено</span>
+              </div>
+              <div class="progress-track">
+                <div id="progress-fill" class="progress-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="topbar-actions">
+            <button id="expand-all-btn" class="btn" type="button">Развернуть все</button>
+            <button id="collapse-all-btn" class="btn" type="button">Свернуть все</button>
+            <button id="theme-toggle-btn" class="btn" type="button" title="Сменить тему">🌙 Тема</button>
+            <button id="reset-all-btn" class="btn btn-danger" type="button">🗑️ Сбросить всё</button>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div class="search-box">
+            <input id="search-input" class="search-input" type="text" placeholder="Поиск по номеру, термину, заголовку или заметке..." />
+            <button id="search-clear-btn" class="search-clear" type="button" aria-label="Очистить поиск">✕</button>
+          </div>
+
+          <select id="section-select" class="select-input" aria-label="Фильтр по разделу">
+            <option value="all">Все разделы (1–51)</option>
+          </select>
+
+          <div class="filter-pills" id="filter-pills">
+            <button class="pill active" data-filter="all" type="button">Все</button>
+            <button class="pill" data-filter="unlearned" type="button">Не выучено</button>
+            <button class="pill" data-filter="learned" type="button">Выучено</button>
+            <button class="pill" data-filter="favorites" type="button">★ Избранное</button>
+            <button class="pill" data-filter="notes" type="button">📝 С заметками</button>
+          </div>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="results-meta">
+          <span id="visible-count-text">Показано вопросов: 51 из 51</span>
+          <span>Автосохранение в браузере (localStorage)</span>
+        </div>
+
+        <div id="questions-container" class="questions-list"></div>
+
+        <div id="empty-state" class="empty-state">
+          <p><strong>Ничего не найдено</strong></p>
+          <p>Попробуйте изменить поисковый запрос или сбросить фильтры.</p>
+          <button id="clear-filters-btn" class="btn btn-primary" type="button">Сбросить фильтры</button>
+        </div>
+
+        <footer>
+          Интерактивный конспект по курсу «Компьютерные сети» (лекции Цирук В.А., БГУ РФиКТ)
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- Модальное окно сброса -->
+  <div id="reset-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
+    <div class="modal-box">
+      <h3 id="reset-modal-title" class="modal-title">Сбросить все данные?</h3>
+      <p class="modal-text">
+        Будут очищены все отметки о выученных вопросах, избранное, личные заметки, фильтры и выбранная тема. Это действие нельзя отменить.
+      </p>
+      <div class="modal-actions">
+        <button id="cancel-reset-btn" class="btn" type="button">Отмена</button>
+        <button id="confirm-reset-btn" class="btn btn-danger" type="button">Да, сбросить всё</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast уведомление -->
+  <div id="toast" class="toast" role="status" aria-live="polite">Все данные сброшены</div>
+
+  <script src="answers.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
