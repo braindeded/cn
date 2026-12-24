@@ -74,7 +74,7 @@
               <tr><td><strong>7</strong></td><td>Прикладной (Application)</td><td>Протоколы, обеспечивающие взаимодействие сети и пользователя.</td><td><strong>Данные</strong></td></tr>
               <tr><td><strong>6</strong></td><td>Представления (Presentation)</td><td>Представление передаваемой информации (кодировка, шифрование) без изменения содержания.</td><td><strong>Данные</strong></td></tr>
               <tr><td><strong>5</strong></td><td>Сеансовый (Session)</td><td>Поддержка длительного взаимодействия (сеанса) между двумя сторонами.</td><td><strong>Данные</strong></td></tr>
-              <tr><td><strong>4</strong></td><td>Транспортный (Transport)</td><td>Доставка данных от отправителя к получателю с нужной надёжностью.</td><td><strong>Сегмент</strong></td></tr>
+              <tr><td><strong>4</strong></td><td>Транспортный (Transport)</td><td>Доставка данных от отправителя к получателю с нужной надёжностью.</td><td><strong>TCP - Сегмент. UDP - датаграмма</strong></td></tr>
               <tr><td><strong>3</strong></td><td>Сетевой (Network)</td><td>Образование транспортной системы, объединяющей несколько сетей (маршрутизация).</td><td><strong>Пакет</strong></td></tr>
               <tr><td><strong>2</strong></td><td>Канальный (Data Link)</td><td>Передача кадров (frames) между непосредственно связанными узлами в одной подсети.</td><td><strong>Фрейм (кадр)</strong></td></tr>
               <tr><td><strong>1</strong></td><td>Физический (Physical)</td><td>Преобразование битов в сигналы, передача по среде и обратное преобразование в биты.</td><td><strong>Биты</strong></td></tr>
